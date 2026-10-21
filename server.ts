@@ -7,7 +7,7 @@ let pollingActive = false;
 let lastUpdateId = 0;
 let currentConfiguredHost = "";
 let webhookRegisteredUrl = "";
-const TELEGRAM_BOT_TOKEN = "8936249204:AAHLPkYRW2kHmLvLqU9R1VvjpNFNgOisl8Q";
+const TELEGRAM_BOT_TOKEN = "8919270906:AAGCqCehgwf7QxEkHH2pARUk4T7JcRidJO8";
 
 async function startTelegramPolling() {
   if (pollingActive) return;
@@ -18,12 +18,22 @@ async function startTelegramPolling() {
   try {
     const config = await getBotConfig();
     const token = config.bot_token || TELEGRAM_BOT_TOKEN;
-    const delUrl = `https://api.telegram.org/bot${token}/deleteWebhook`;
-    const response = await fetch(delUrl);
-    const resData = await response.json();
-    console.log("deleteWebhook response on startup:", resData);
+    if (token) {
+      const delUrl = `https://api.telegram.org/bot${token}/deleteWebhook`;
+      const delController = new AbortController();
+      const delTimeout = setTimeout(() => delController.abort(), 10000);
+      try {
+        const response = await fetch(delUrl, { signal: delController.signal });
+        clearTimeout(delTimeout);
+        const resData = await response.json();
+        console.log("deleteWebhook response on startup:", resData);
+      } catch (e) {
+        clearTimeout(delTimeout);
+        console.error("Error calling deleteWebhook on startup:", e);
+      }
+    }
   } catch (err) {
-    console.error("Error deleting webhook on startup:", err);
+    console.error("Error getting config for deleteWebhook on startup:", err);
   }
 
   // Polling loop
@@ -31,8 +41,29 @@ async function startTelegramPolling() {
     try {
       const config = await getBotConfig();
       const token = config.bot_token || TELEGRAM_BOT_TOKEN;
+      if (!token) {
+        await new Promise((resolve) => setTimeout(resolve, 10000));
+        continue;
+      }
+
       const pollUrl = `https://api.telegram.org/bot${token}/getUpdates?offset=${lastUpdateId + 1}&timeout=15`;
-      const response = await fetch(pollUrl);
+      
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 25000);
+
+      let response: Response;
+      try {
+        response = await fetch(pollUrl, { signal: controller.signal });
+        clearTimeout(timeoutId);
+      } catch (fetchErr: any) {
+        clearTimeout(timeoutId);
+        if (fetchErr.name === 'AbortError' || fetchErr.code === 20) {
+          // Expected timeout when no new messages in 15s interval
+          continue;
+        }
+        throw fetchErr;
+      }
+
       if (!response.ok) {
         console.error(`Telegram API returned non-OK: ${response.status}`);
         await new Promise((resolve) => setTimeout(resolve, 5000));
@@ -40,12 +71,18 @@ async function startTelegramPolling() {
       }
       
       const data = await response.json();
-      if (data.ok && data.result && data.result.length > 0) {
+      if (!data.ok) {
+        console.error("Telegram API returned ok=false:", data.description || JSON.stringify(data));
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        continue;
+      }
+
+      if (data.result && data.result.length > 0) {
         for (const update of data.result) {
           console.log("Polled Telegram Update:", JSON.stringify(update));
           lastUpdateId = update.update_id;
           // Process in background asynchronously
-          processTelegramUpdate(update);
+          processTelegramUpdate(update).catch((err) => console.error("Error processing polled update:", err));
         }
       }
     } catch (err) {
@@ -175,11 +212,32 @@ async function startServer() {
 
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
-    const vite = await createViteServer({
+    let viteMiddleware: express.Handler | null = null;
+    const vitePromise = createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
+    }).then((vite) => {
+      viteMiddleware = vite.middlewares;
+      console.log("Vite dev server middleware loaded successfully.");
+      return vite;
+    }).catch((err) => {
+      console.error("Error creating Vite server:", err);
     });
-    app.use(vite.middlewares);
+
+    app.use(async (req, res, next) => {
+      if (viteMiddleware) {
+        return viteMiddleware(req, res, next);
+      }
+      try {
+        await vitePromise;
+        if (viteMiddleware) {
+          return viteMiddleware(req, res, next);
+        }
+      } catch (err) {
+        return next(err);
+      }
+      next();
+    });
   } else {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
@@ -198,4 +256,6 @@ async function startServer() {
   });
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error("Fatal error starting server:", err);
+});

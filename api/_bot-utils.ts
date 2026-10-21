@@ -4,7 +4,7 @@ const firebaseConfig = {
   firestoreDatabaseId: "ai-studio-brokerbreakerv2-d5e9ffbe-23d0-43da-9c0a-165a03d619de"
 };
 
-const TELEGRAM_BOT_TOKEN = "8936249204:AAHLPkYRW2kHmLvLqU9R1VvjpNFNgOisl8Q";
+const TELEGRAM_BOT_TOKEN = "8919270906:AAGCqCehgwf7QxEkHH2pARUk4T7JcRidJO8";
 const ADMIN_CHAT_ID = "5328007859";
 
 const PROJECT_ID = firebaseConfig.projectId || "";
@@ -13,12 +13,20 @@ const DATABASE_ID = firebaseConfig.firestoreDatabaseId || "(default)";
 // Firestore REST Helper: Fetch document
 async function getFirestoreDoc(collection: string, documentId: string): Promise<any | null> {
   const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/${DATABASE_ID}/documents/${collection}/${documentId}?key=${firebaseConfig.apiKey}`;
-  const res = await fetch(url);
-  if (!res.ok) {
-    if (res.status === 404) return null;
-    throw new Error(`Firestore REST GET error: ${res.statusText} (${res.status})`);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(timeoutId);
+    if (!res.ok) {
+      if (res.status === 404) return null;
+      throw new Error(`Firestore REST GET error: ${res.statusText} (${res.status})`);
+    }
+    return await res.json();
+  } catch (err) {
+    clearTimeout(timeoutId);
+    throw err;
   }
-  return await res.json();
 }
 
 // Firestore REST Helper: Set document (PATCH creates if it doesn't exist)
@@ -37,17 +45,27 @@ async function setFirestoreDoc(collection: string, documentId: string, fields: R
     }
   }
 
-  const res = await fetch(url, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fields: formattedFields })
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Firestore REST PATCH error: ${res.statusText} (${res.status}) - ${errText}`);
+  try {
+    const res = await fetch(url, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fields: formattedFields }),
+      signal: controller.signal
+    });
+    clearTimeout(timeoutId);
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Firestore REST PATCH error: ${res.statusText} (${res.status}) - ${errText}`);
+    }
+    return await res.json();
+  } catch (err) {
+    clearTimeout(timeoutId);
+    throw err;
   }
-  return await res.json();
 }
 
 export interface BotConfig {

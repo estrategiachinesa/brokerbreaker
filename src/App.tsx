@@ -458,8 +458,33 @@ export default function App() {
     }, 900);
   };
 
-  // Select broker option
+  // Select broker option and open its trade room
   const handleSelectBroker = (broker: BrokerType) => {
+    const targetUrl = broker === 'IQ Option'
+      ? 'https://iqoption.com/traderoom'
+      : 'https://trade.exnova.com/traderoom';
+
+    try {
+      const opened = window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      if (!opened || opened.closed || typeof opened.closed === 'undefined') {
+        const link = document.createElement('a');
+        link.href = targetUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+    } catch {
+      const link = document.createElement('a');
+      link.href = targetUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
     updateAppState({
       broker,
       currentStep: 2, // Move to step 2 automatically
@@ -753,17 +778,23 @@ export default function App() {
                         id="btn-select-iqoption"
                         onClick={() => handleSelectBroker('IQ Option')}
                         disabled={state.currentStep > 2}
-                        className={`w-full flex items-center justify-between p-3.5 rounded-xl transition-all duration-300 cursor-pointer border ${
+                        title="Abrir IQ Option Trade Room (https://iqoption.com/traderoom)"
+                        className={`w-full flex items-center justify-between p-3.5 rounded-xl transition-all duration-300 cursor-pointer border group ${
                           state.broker === 'IQ Option'
                             ? 'bg-emerald-500/15 border-emerald-400 text-emerald-400 font-extrabold shadow-[0_0_20px_rgba(16,185,129,0.25)] scale-[1.02]'
                             : state.broker !== null
                             ? 'bg-white/5 border-white/5 text-emerald-100/20 opacity-30 scale-[0.98]'
-                            : 'bg-white/5 border-white/10 hover:bg-white/10 text-emerald-100/60 disabled:opacity-50'
+                            : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-emerald-500/40 text-emerald-100/70 disabled:opacity-50'
                         }`}
                       >
-                        <span className="font-display font-bold text-xs tracking-wider uppercase">IQ Option</span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-display font-bold text-xs tracking-wider uppercase">IQ Option</span>
+                          <span className="text-[9px] font-mono text-emerald-400/60 group-hover:text-emerald-400 transition-colors flex items-center gap-0.5">
+                            Trade Room ↗
+                          </span>
+                        </div>
                         <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all ${
-                          state.broker === 'IQ Option' ? 'border-emerald-400 bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]' : 'border-white/20'
+                          state.broker === 'IQ Option' ? 'border-emerald-400 bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]' : 'border-white/20 group-hover:border-emerald-400/50'
                         }`}>
                           {state.broker === 'IQ Option' && <div className="w-1.5 h-1.5 rounded-full bg-black" />}
                         </div>
@@ -773,17 +804,23 @@ export default function App() {
                         id="btn-select-exnova"
                         onClick={() => handleSelectBroker('Exnova')}
                         disabled={state.currentStep > 2}
-                        className={`w-full flex items-center justify-between p-3.5 rounded-xl transition-all duration-300 cursor-pointer border ${
+                        title="Abrir Exnova Trade Room (https://trade.exnova.com/traderoom)"
+                        className={`w-full flex items-center justify-between p-3.5 rounded-xl transition-all duration-300 cursor-pointer border group ${
                           state.broker === 'Exnova'
                             ? 'bg-emerald-500/15 border-emerald-400 text-emerald-400 font-extrabold shadow-[0_0_20px_rgba(16,185,129,0.25)] scale-[1.02]'
                             : state.broker !== null
                             ? 'bg-white/5 border-white/5 text-emerald-100/20 opacity-30 scale-[0.98]'
-                            : 'bg-white/5 border-white/10 hover:bg-white/10 text-emerald-100/60 disabled:opacity-50'
+                            : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-emerald-500/40 text-emerald-100/70 disabled:opacity-50'
                         }`}
                       >
-                        <span className="font-display font-bold text-xs tracking-wider uppercase">Exnova</span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-display font-bold text-xs tracking-wider uppercase">Exnova</span>
+                          <span className="text-[9px] font-mono text-emerald-400/60 group-hover:text-emerald-400 transition-colors flex items-center gap-0.5">
+                            Trade Room ↗
+                          </span>
+                        </div>
                         <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-all ${
-                          state.broker === 'Exnova' ? 'border-emerald-400 bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]' : 'border-white/20'
+                          state.broker === 'Exnova' ? 'border-emerald-400 bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]' : 'border-white/20 group-hover:border-emerald-400/50'
                         }`}>
                           {state.broker === 'Exnova' && <div className="w-1.5 h-1.5 rounded-full bg-black" />}
                         </div>
@@ -1315,15 +1352,21 @@ export default function App() {
                     <button
                       id="mobile-btn-select-iq"
                       onClick={() => handleSelectBroker('IQ Option')}
-                      className={`w-full flex items-center justify-between p-4 rounded-xl transition-all duration-300 cursor-pointer border ${
+                      title="Abrir IQ Option Trade Room (https://iqoption.com/traderoom)"
+                      className={`w-full flex items-center justify-between p-4 rounded-xl transition-all duration-300 cursor-pointer border group ${
                         state.broker === 'IQ Option'
                           ? 'bg-emerald-500/15 border-emerald-400 text-emerald-400 font-extrabold shadow-[0_0_20px_rgba(16,185,129,0.2)] scale-[1.01]'
-                          : 'bg-white/5 border-white/10 hover:bg-white/10 text-emerald-100/70'
+                          : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-emerald-500/40 text-emerald-100/70'
                       }`}
                     >
-                      <span className="font-display font-black text-sm tracking-wider uppercase">IQ Option</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-display font-black text-sm tracking-wider uppercase">IQ Option</span>
+                        <span className="text-[10px] font-mono text-emerald-400/60 group-hover:text-emerald-400 transition-colors">
+                          Trade Room ↗
+                        </span>
+                      </div>
                       <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
-                        state.broker === 'IQ Option' ? 'border-emerald-400 bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]' : 'border-white/20'
+                        state.broker === 'IQ Option' ? 'border-emerald-400 bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]' : 'border-white/20 group-hover:border-emerald-400/50'
                       }`}>
                         {state.broker === 'IQ Option' && <div className="w-2 h-2 rounded-full bg-black" />}
                       </div>
@@ -1332,15 +1375,21 @@ export default function App() {
                     <button
                       id="mobile-btn-select-exnova"
                       onClick={() => handleSelectBroker('Exnova')}
-                      className={`w-full flex items-center justify-between p-4 rounded-xl transition-all duration-300 cursor-pointer border ${
+                      title="Abrir Exnova Trade Room (https://trade.exnova.com/traderoom)"
+                      className={`w-full flex items-center justify-between p-4 rounded-xl transition-all duration-300 cursor-pointer border group ${
                         state.broker === 'Exnova'
                           ? 'bg-emerald-500/15 border-emerald-400 text-emerald-400 font-extrabold shadow-[0_0_20px_rgba(16,185,129,0.2)] scale-[1.01]'
-                          : 'bg-white/5 border-white/10 hover:bg-white/10 text-emerald-100/70'
+                          : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-emerald-500/40 text-emerald-100/70'
                       }`}
                     >
-                      <span className="font-display font-black text-sm tracking-wider uppercase">Exnova</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-display font-black text-sm tracking-wider uppercase">Exnova</span>
+                        <span className="text-[10px] font-mono text-emerald-400/60 group-hover:text-emerald-400 transition-colors">
+                          Trade Room ↗
+                        </span>
+                      </div>
                       <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
-                        state.broker === 'Exnova' ? 'border-emerald-400 bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]' : 'border-white/20'
+                        state.broker === 'Exnova' ? 'border-emerald-400 bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]' : 'border-white/20 group-hover:border-emerald-400/50'
                       }`}>
                         {state.broker === 'Exnova' && <div className="w-2 h-2 rounded-full bg-black" />}
                       </div>
