@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { processTelegramUpdate } from "./_bot-utils";
+import { processTelegramUpdate } from "./_bot-utils.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") {
@@ -8,7 +8,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const update = req.body;
+    const update = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
     if (update) {
       // Await processTelegramUpdate so serverless function waits until completion before returning response
       await processTelegramUpdate(update);

@@ -170,17 +170,30 @@ async function startServer() {
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
 
-  // Setup endpoint to check or force-restart polling setup
+  // Setup endpoint: register production webhook or optionally enable local polling when explicitly requested
   app.get("/api/setup-telegram-webhook", async (req, res) => {
     try {
-      if (!pollingActive) {
-        startTelegramPolling().catch((err) => console.error("Error starting polling:", err));
+      const host = (req.query.host as string) || (req.headers["x-forwarded-host"] as string) || req.headers.host || "";
+      const forcePolling = req.query.force_polling === "true";
+
+      if (forcePolling) {
+        if (!pollingActive) {
+          startTelegramPolling().catch((err) => console.error("Error starting polling:", err));
+        }
+        res.json({
+          success: true,
+          message: "Local Long Polling started via force_polling=true",
+          pollingActive: true,
+          lastUpdateId
+        });
+        return;
       }
-      res.json({
-        success: true,
-        message: "Telegram Bot configured with Continuous Long Polling (Sugestão 1)",
-        pollingActive: true,
-        lastUpdateId
+
+      const result = await registerTelegramWebhook(host);
+      res.status(result.success ? 200 : 200).json({
+        success: result.success,
+        message: result.message,
+        pollingActive,
       });
     } catch (err) {
       res.status(500).json({
@@ -248,11 +261,7 @@ async function startServer() {
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on port ${PORT}`);
-    // Start Telegram Bot Long Polling automatically on server boot (Sugestão 1)
-    console.log("Initializing continuous Long Polling on startup...");
-    startTelegramPolling().catch((err) => {
-      console.error("Failed to start Telegram Polling on boot:", err);
-    });
+    // Do NOT auto-start Long Polling / deleteWebhook on boot so the production Vercel Webhook is preserved.
   });
 }
 

@@ -272,11 +272,18 @@ export default function App() {
     }
   };
 
-  // Auto-configure Telegram Webhook on load using browser domain and real-time settings sync
+  // Auto-configure Telegram Webhook on load when running on production domain
   useEffect(() => {
     const setupTelegram = async () => {
       try {
-        const host = window.location.host;
+        const host = window.location.host.toLowerCase();
+        if (
+          host.includes("localhost") ||
+          host.includes("127.0.0.1") ||
+          host.endsWith(".run.app")
+        ) {
+          return;
+        }
         await fetch(`/api/setup-telegram-webhook?host=${encodeURIComponent(host)}`);
       } catch (err) {
         console.error("Failed to automatically configure Telegram Webhook:", err);

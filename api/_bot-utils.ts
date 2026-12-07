@@ -184,11 +184,36 @@ export async function registerTelegramWebhook(host: string): Promise<{ success: 
     if (!token) {
       return { success: false, message: "No bot token configured" };
     }
-    
-    // Create webhook target URL
-    const webhookUrl = `https://${host}/api/telegram-webhook`;
+
+    const cleanHost = host.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
+    if (
+      !cleanHost ||
+      cleanHost.includes("localhost") ||
+      cleanHost.includes("127.0.0.1") ||
+      cleanHost.includes("0.0.0.0") ||
+      cleanHost.endsWith(".run.app")
+    ) {
+      return {
+        success: false,
+        message: `Refusing to register webhook for non-production host: ${cleanHost}`,
+      };
+    }
+
+    const canonicalHost = cleanHost === "brokerbreaker.com.br" ? "www.brokerbreaker.com.br" : cleanHost;
+    const webhookUrl = `https://${canonicalHost}/api/telegram-webhook`;
+
+    // Check current webhook first to avoid hitting Telegram rate limits on every page load
+    try {
+      const infoRes = await fetch(`https://api.telegram.org/bot${token}/getWebhookInfo`);
+      const infoData = await infoRes.json();
+      if (infoData?.ok && infoData?.result?.url === webhookUrl) {
+        return { success: true, message: `Webhook already active at ${webhookUrl}` };
+      }
+    } catch (infoErr) {
+      console.warn("Could not check current webhook info, proceeding to setWebhook:", infoErr);
+    }
+
     const setUrl = `https://api.telegram.org/bot${token}/setWebhook`;
-    
     console.log(`Setting Telegram Webhook to: ${webhookUrl}`);
     const response = await fetch(setUrl, {
       method: "POST",
@@ -200,7 +225,7 @@ export async function registerTelegramWebhook(host: string): Promise<{ success: 
     });
     const resData = await response.json();
     console.log("setWebhook Response:", resData);
-    
+
     if (resData.ok) {
       return { success: true, message: `Webhook set successfully to ${webhookUrl}` };
     } else {

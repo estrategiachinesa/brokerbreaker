@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { registerTelegramWebhook } from "./_bot-utils";
+import { registerTelegramWebhook } from "./_bot-utils.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Allow GET requests
@@ -8,7 +8,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
 
-  const host = (req.query.host as string) || req.headers.host;
+  const host = (req.query.host as string) || (req.headers["x-forwarded-host"] as string) || req.headers.host;
   if (!host) {
     res.status(400).json({ success: false, error: "Missing host parameter" });
     return;
@@ -18,6 +18,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (result.success) {
     res.status(200).json({ success: true, message: result.message });
   } else {
-    res.status(500).json({ success: false, error: result.message });
+    res.status(400).json({ success: false, error: result.message });
   }
 }
